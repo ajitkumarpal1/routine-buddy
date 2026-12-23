@@ -8,8 +8,7 @@
     "android": "expo run:android",
     "prebuild": "expo prebuild --platform android",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "ios": "expo run:ios"
+    "test": "jest"
   },
   "dependencies": {
     "@notifee/react-native": "9.1.8",
