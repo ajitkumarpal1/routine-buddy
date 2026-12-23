@@ -85,6 +85,13 @@ export async function setup(start: Date) {
       await engine.delivered(ring);
       return ring;
     },
+    /** The next alarm goes off, but the app never hears about it. */
+    loseNext() {
+      const [ring] = [...scheduled.values()].sort((a, b) => a.ringAt - b.ringAt);
+      scheduled.delete(key(ring));
+      clock.now = ring.ringAt;
+      return ring;
+    },
     async status(ring: Pick<Ring, 'taskId' | 'date'>) {
       return (await repo.getLog(ring.taskId, ring.date))?.status;
     },

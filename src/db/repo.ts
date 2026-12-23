@@ -115,6 +115,11 @@ export function createRepo(db: Db) {
       );
     },
 
+    /** Drops first rings that are still in the future, so that they can be planned afresh. */
+    async deletePlannedCalls(now: number): Promise<void> {
+      await db.runAsync('DELETE FROM calls WHERE attempt < 0 AND next_ring_at > ?', [now]);
+    },
+
     async deleteCallsFrom(taskId: number, date: string): Promise<void> {
       await db.runAsync('DELETE FROM calls WHERE task_id = ? AND date >= ?', [taskId, date]);
     },

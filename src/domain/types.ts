@@ -34,7 +34,7 @@ export type LogWithTask = Log & Omit<Task, 'id'>;
 export type CallState = {
   task_id: number;
   date: string;
-  /** 0 = first ring, 1..MAX_RERINGS = re-rings. */
+  /** -1 = first ring still to come, 0 = first ring, 1..MAX_RERINGS = re-rings. */
   attempt: number;
   state: 'open' | 'accepted' | 'missed' | 'closed';
   last_ring_at: number;

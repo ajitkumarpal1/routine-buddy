@@ -9,7 +9,10 @@ export const RERING_DELAY = 5 * MINUTE;
 export const RING_TIMEOUT = MINUTE;
 /** A ring this late (phone was off, app was force-stopped) counts as missed instead. */
 const TOO_LATE = 60 * MINUTE;
-const RERING_OVERDUE = 10 * MINUTE;
+/** A lost ring is repeated only this long after its time. */
+const RING_OVERDUE = 10 * MINUTE;
+/** `attempt` of a call whose first ring is still to come. */
+const PLANNED = -1;
 
 /** Notification and alarm side effects; faked in tests. */
 export interface Alarms {
@@ -68,40 +71,50 @@ export function createEngine(deps: {
     for (const c of await repo.listCalls(from)) {
       if (c.state !== 'open') continue;
       const lastRingIgnored = c.next_ring_at === null && c.last_ring_at + RING_TIMEOUT <= t;
-      const overdue = c.next_ring_at !== null && c.next_ring_at + RERING_OVERDUE < t;
+      const overdue = c.next_ring_at !== null && c.next_ring_at + RING_OVERDUE < t;
       if (lastRingIgnored || overdue) await markMissed(c.task_id, c.date);
     }
 
+    // Plan the next task's first ring. It is written down before it rings, so that a ring whose
+    // event never reached us (crash, app still starting) is noticed here and not just lost.
+    await repo.deletePlannedCalls(t);
     const tasks = await repo.listTasks();
-    const byId = new Map(tasks.map((task) => [task.id, task]));
-    const calls = await repo.listCalls(from);
-    const closed = new Set(
-      [...(await repo.listResolved(from)), ...calls].map((o) => occurrenceKey(o.task_id, o.date)),
-    );
-
-    const wanted: Ring[] = nextFirstRings(tasks, closed, t);
-    for (const c of calls) {
-      if (c.state === 'open' && c.next_ring_at !== null) {
-        wanted.push({
-          taskId: c.task_id,
-          date: c.date,
-          attempt: c.attempt + 1,
-          // Alarms must lie in the future; an overdue re-ring goes off right away.
-          ringAt: Math.max(c.next_ring_at, t + 1000),
-        });
-      }
+    const handled = [...(await repo.listResolved(from)), ...(await repo.listCalls(from))];
+    const closed = new Set(handled.map((o) => occurrenceKey(o.task_id, o.date)));
+    for (const ring of nextFirstRings(tasks, closed, t)) {
+      await repo.putCall({
+        task_id: ring.taskId,
+        date: ring.date,
+        attempt: PLANNED,
+        state: 'open',
+        last_ring_at: 0,
+        next_ring_at: ring.ringAt,
+      });
     }
 
-    const keep = new Set(wanted.map(ringKey));
+    const keep = new Set<string>();
+    const toSchedule: Ring[] = [];
+    for (const c of await repo.listCalls(from)) {
+      if (c.state !== 'open' || c.next_ring_at === null) continue;
+      const ring: Ring = {
+        taskId: c.task_id,
+        date: c.date,
+        attempt: c.attempt + 1,
+        ringAt: c.next_ring_at,
+      };
+      keep.add(ringKey(ring));
+      const late = t - ring.ringAt;
+      if (late < 0) toSchedule.push(ring);
+      // Due within the last minute: it is being delivered right now. Later than that it got lost.
+      else if (late > RING_TIMEOUT) toSchedule.push({ ...ring, ringAt: t + 1000 });
+    }
+
     for (const ring of await alarms.scheduled()) {
-      // A due first ring is about to be delivered: Android may run it slightly late.
-      const dueNow = ring.ringAt <= t && !closed.has(occurrenceKey(ring.taskId, ring.date));
-      if (!keep.has(ringKey(ring)) && !(dueNow && byId.has(ring.taskId))) {
-        await alarms.unschedule(ring);
-      }
+      if (!keep.has(ringKey(ring))) await alarms.unschedule(ring);
     }
     // Always written again: Android drops alarms on force-stop while Notifee still lists them.
-    for (const ring of wanted) await alarms.schedule(ring, byId.get(ring.taskId)!);
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    for (const ring of toSchedule) await alarms.schedule(ring, byId.get(ring.taskId)!);
     ui.changed();
   }
 
@@ -196,7 +209,9 @@ export function createEngine(deps: {
       serial(async () => {
         await repo.setStatus(taskId, date, status, now());
         const call = await repo.getCall(taskId, date);
-        if (call?.state === 'open') {
+        if (call?.attempt === PLANNED) {
+          await repo.deleteCallsFrom(taskId, date); // undoing the status plans it again
+        } else if (call?.state === 'open') {
           await repo.putCall({ ...call, state: 'closed', next_ring_at: null });
         }
         await alarms.dismiss(taskId, date);

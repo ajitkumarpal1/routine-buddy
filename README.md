@@ -29,6 +29,8 @@ similar phones also have an "Autostart" setting that has to be on.
   table, so it survives the process being killed between rings.
 - When a call rings, its re-ring and the next task's first ring are scheduled. Opening the app
   rebuilds both, which repairs the chain after a force-stop.
+- A ring that Android never delivered to the app rings again when the app next wakes up, up to 10
+  minutes late. After that it is `missed`.
 - Decline rings again after 5 minutes, at most 3 times, then the log becomes `missed`. An unanswered
   call stops after a minute and counts as declined.
 - A first ring delivered over an hour late, for example because the phone was off, is `missed`.

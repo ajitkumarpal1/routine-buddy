@@ -182,3 +182,30 @@ test('adding and deleting a task reschedules', async () => {
   expect(await s.upcoming()).toEqual(['Wake up 0 @ 07:00']);
   expect(await s.repo.getLog(water.task_id, TODAY)).toBeNull();
 });
+
+test('a ring whose event was lost rings again', async () => {
+  const s = await setup(wed(6, 0));
+  await s.engine.sync();
+  s.loseNext();
+  s.clock.now += 2 * MINUTE;
+  await s.engine.sync();
+  expect(await s.upcoming()).toEqual(['Wake up 0 @ 07:02', 'Workout 0 @ 07:25']);
+  await s.engine.accept(await s.ringNext());
+  expect(await s.upcoming()).toEqual(['Workout 0 @ 07:25']);
+});
+
+test('a lost ring found much later is missed', async () => {
+  const s = await setup(wed(6, 0));
+  await s.engine.sync();
+  const ring = s.loseNext();
+  s.clock.now += 11 * MINUTE;
+  await s.engine.sync();
+  expect(await s.status(ring)).toBe('missed');
+  expect(await s.upcoming()).toEqual(['Workout 0 @ 07:25']);
+});
+
+test('tasks from before the app was installed are not marked missed', async () => {
+  const s = await setup(wed(12, 0));
+  await s.engine.sync();
+  expect((await s.repo.listDay(TODAY)).every((l) => l.status === 'pending')).toBe(true);
+});
