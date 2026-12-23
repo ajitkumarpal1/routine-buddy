@@ -47,7 +47,9 @@ export function TodayScreen({ onEdit }: { onEdit: (taskId: number) => void }) {
                 </Text>
               </>
             ) : (
-              <Text style={styles.nextTitle}>Nothing coming up</Text>
+              <Text style={styles.nextTitle}>
+                {logs && tasks ? 'Nothing coming up' : 'Loading…'}
+              </Text>
             )}
             {!!logs?.length && (
               <Text style={styles.progress}>
