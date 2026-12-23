@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Routine Buddy",
+    "slug": "routine-buddy",
+    "scheme": "routinebuddy",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "platforms": ["android"],
+    "android": {
+      "package": "com.routinebuddy.app",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+      ]
+    },
+    "plugins": ["expo-sqlite", "@react-native-community/datetimepicker"]
+  }
+}
