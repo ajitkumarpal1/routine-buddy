@@ -96,7 +96,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  // Stretched, like tabLabel: Android can measure bold text too narrow and drop the last letter.
   heading: { color: colors.text, fontSize: 28, fontWeight: '800', flex: 1 },
   error: { color: colors.red, paddingHorizontal: 16, paddingBottom: 8 },
   tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: colors.border },
