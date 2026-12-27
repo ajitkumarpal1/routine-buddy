@@ -1,5 +1,5 @@
 import { nextFirstRings, occurrenceKey } from '../domain/schedule';
-import { announcement } from '../domain/speech';
+import { announcement, speechLanguage } from '../domain/speech';
 import { addDays, formatMinutes, formatTime, minutesUntil } from '../domain/time';
 import type { Task } from '../domain/types';
 
@@ -11,6 +11,9 @@ const task = (over: Partial<Task>): Task => ({
   days: '0123456',
   remind_before_min: 5,
   priority: 2,
+  call_message: null,
+  on_date: null,
+  calendar_key: null,
   ...over,
 });
 // Wednesday
@@ -37,9 +40,17 @@ describe('nextFirstRings', () => {
     ]);
   });
   test('moves to the next day once passed or resolved', () => {
-    expect(nextFirstRings([task({})], new Set(), at(7, 25))[0].date).toBe('2026-12-24');
+    expect(nextFirstRings([task({})], new Set(), at(7, 30))[0].date).toBe('2026-12-24');
     const closed = new Set([occurrenceKey(1, '2026-12-23')]);
     expect(nextFirstRings([task({})], closed, at(7, 0))[0].date).toBe('2026-12-24');
+  });
+  test('rings at the start if the early ring was already too late', () => {
+    expect(nextFirstRings([task({})], new Set(), at(7, 27))[0].ringAt).toBe(at(7, 30));
+  });
+  test('rings a dated task on its day only', () => {
+    const dated = task({ days: '', on_date: '2026-12-25' });
+    expect(nextFirstRings([dated], new Set(), at(7, 0))[0].ringAt).toBe(at(7, 25, 25));
+    expect(nextFirstRings([dated], new Set(), at(8, 0, 25))).toEqual([]);
   });
   test('skips weekends for a weekday task', () => {
     const friday = at(12, 0, 25);
@@ -60,8 +71,19 @@ describe('nextFirstRings', () => {
 
 test('announcement', () => {
   const say = (h: number, m: number) => announcement(task({}), '2026-12-23', at(h, m));
-  expect(say(7, 25)).toBe('Workout. 5 minutes left.');
+  expect(say(7, 25)).toBe(
+    'Workout. 5 minutes left. Are you already on it, or should I call again at the start?',
+  );
   expect(say(7, 29)).toBe('Workout. 1 minute left.');
   expect(say(7, 30)).toBe("Workout. It's time to start now.");
   expect(say(7, 40)).toBe('Workout. It was due 10 minutes ago. Start now.');
+});
+
+test('custom announcement', () => {
+  const say = (call_message: string, m: number) =>
+    announcement(task({ call_message }), '2026-12-23', at(7, m));
+  expect(say('Up! {task} in {minutes_left}.', 29)).toBe('Up! Workout in 1.');
+  expect(say('Up! {task} in {minutes_left}.', 40)).toBe('Up! Workout in 0.');
+  expect(say('उठो!', 25)).toMatch(/^उठो! क्या आप/);
+  expect([speechLanguage('उठो'), speechLanguage('Up')]).toEqual(['hi-IN', undefined]);
 });

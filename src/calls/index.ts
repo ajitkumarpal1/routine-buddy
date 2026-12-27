@@ -2,6 +2,8 @@ import notifee, { EventType, type Event } from '@notifee/react-native';
 import * as Speech from 'expo-speech';
 import { AppState } from 'react-native';
 import { getRepo } from '../db';
+import { speechLanguage } from '../domain/speech';
+import { syncCalendar } from '../calendar';
 import { createEngine, RING_TIMEOUT, type Engine } from './engine';
 import {
   ACTION_ACCEPT,
@@ -25,7 +27,13 @@ function speak(text: string): Promise<void> {
     Speech.stop()
       .catch(() => {})
       .then(() =>
-        Speech.speak(text, { rate: 0.95, onDone: finish, onStopped: finish, onError: finish }),
+        Speech.speak(text, {
+          language: speechLanguage(text),
+          rate: 0.95,
+          onDone: finish,
+          onStopped: finish,
+          onError: finish,
+        }),
       );
   });
 }
@@ -65,8 +73,11 @@ async function handleEvent({ type, detail }: Event): Promise<void> {
   const ring = ringOf(detail.notification);
   if (!ring) return;
   const e = await getEngine();
-  if (type === EventType.DELIVERED) await e.delivered(ring);
-  else if (type === EventType.ACTION_PRESS && detail.pressAction?.id === ACTION_ACCEPT) {
+  if (type === EventType.DELIVERED) {
+    await e.delivered(ring);
+    // Every ring is a chance to pick up calendar changes without the app being opened.
+    await syncCalendar().catch((err) => console.error('Calendar sync failed', err));
+  } else if (type === EventType.ACTION_PRESS && detail.pressAction?.id === ACTION_ACCEPT) {
     await e.accept(ring);
   } else if (type === EventType.ACTION_PRESS && detail.pressAction?.id === ACTION_DECLINE) {
     await e.decline(ring);

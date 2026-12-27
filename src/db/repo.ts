@@ -1,23 +1,63 @@
 import { runsOn } from '../domain/schedule';
-import type { CallState, Log, LogStatus, LogWithTask, Task, TaskInput } from '../domain/types';
+import type { CalendarTask, CallState, Log, LogStatus, LogWithTask, Task, TaskInput } from '../domain/types';
 import type { Db } from './schema';
 
 export type Repo = ReturnType<typeof createRepo>;
 
 const LOG_WITH_TASK = `l.*, t.title, t.start_time, t.duration_min, t.days,
-  t.remind_before_min, t.priority`;
+  t.remind_before_min, t.priority, t.call_message, t.on_date, t.calendar_key`;
+
+const taskValues = (t: TaskInput) => [
+  t.title,
+  t.start_time,
+  t.duration_min,
+  t.days,
+  t.remind_before_min,
+  t.priority,
+  t.call_message,
+];
 
 export function createRepo(db: Db) {
   const repo = {
+    async getSetting(key: string): Promise<string | null> {
+      const row = await db.getFirstAsync<{ value: string }>(
+        'SELECT value FROM settings WHERE key = ?',
+        [key],
+      );
+      return row?.value ?? null;
+    },
+
+    async setSetting(key: string, value: string | null): Promise<void> {
+      if (value === null) await db.runAsync('DELETE FROM settings WHERE key = ?', [key]);
+      else await db.runAsync('INSERT OR REPLACE INTO settings VALUES (?, ?)', [key, value]);
+    },
+
+    listCalendarTasks: (from: string) =>
+      db.getAllAsync<Task & CalendarTask>(
+        'SELECT * FROM tasks WHERE calendar_key IS NOT NULL AND on_date >= ?',
+        [from],
+      ),
+
+    /** Repeating tasks that live only in this app. */
+    listLocalTasks: () =>
+      db.getAllAsync<Task>(
+        `SELECT * FROM tasks WHERE calendar_key IS NULL AND days <> '' ORDER BY start_time, id`,
+        [],
+      ),
+
     listTasks: () => db.getAllAsync<Task>('SELECT * FROM tasks ORDER BY start_time, id', []),
 
     getTask: (id: number) => db.getFirstAsync<Task>('SELECT * FROM tasks WHERE id = ?', [id]),
 
-    async insertTask(t: TaskInput): Promise<number> {
+    async insertTask(t: TaskInput | CalendarTask): Promise<number> {
       const res = await db.runAsync(
-        `INSERT INTO tasks (title, start_time, duration_min, days, remind_before_min, priority)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [t.title, t.start_time, t.duration_min, t.days, t.remind_before_min, t.priority],
+        `INSERT INTO tasks (title, start_time, duration_min, days, remind_before_min,
+         priority, call_message, on_date, calendar_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          ...taskValues(t),
+          'on_date' in t ? t.on_date : null,
+          'calendar_key' in t ? t.calendar_key : null,
+        ],
       );
       return res.lastInsertRowId;
     },
@@ -25,8 +65,8 @@ export function createRepo(db: Db) {
     async updateTask(id: number, t: TaskInput): Promise<void> {
       await db.runAsync(
         `UPDATE tasks SET title = ?, start_time = ?, duration_min = ?, days = ?,
-         remind_before_min = ?, priority = ? WHERE id = ?`,
-        [t.title, t.start_time, t.duration_min, t.days, t.remind_before_min, t.priority, id],
+         remind_before_min = ?, priority = ?, call_message = ? WHERE id = ?`,
+        [...taskValues(t), id],
       );
     },
 

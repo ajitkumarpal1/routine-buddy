@@ -34,12 +34,34 @@ similar phones also have an "Autostart" setting that has to be on.
 - Decline rings again after 5 minutes, at most 3 times, then the log becomes `missed`. An unanswered
   call stops after a minute and counts as declined.
 - A first ring delivered over an hour late, for example because the phone was off, is `missed`.
-- `modules/routine-call` is a small native module: the lock-screen `CallActivity`, and the
-  full-screen and battery permissions that Notifee does not cover.
+- Accepting a call before the start asks whether another one is needed. "I'm on it" and "Already
+  done" end it. Without an answer the phone calls once more at the start.
+- `modules/routine-call` is a small native module: the lock-screen `CallActivity`, the full-screen
+  and battery permissions that Notifee does not cover, and access to the phone's calendars.
 - While the phone is unlocked and in use, Android shows a heads-up with Accept and Decline instead
   of the full screen.
 
 The routine is seeded on first start from `SEED_TASKS` in `src/db/schema.ts`.
+
+## Google Calendar
+
+Events can be calls, so anything that edits your calendar (Claude, ChatGPT, you) can plan them.
+There is no server and no Google sign-in in the app: it reads the calendars Android already syncs.
+
+1. Make a separate calendar on calendar.google.com, for example "Routine", and turn it on in the
+   Google Calendar app on the phone.
+2. In Routine Buddy press **Sync** and pick it. "Move tasks" turns the app's own repeating tasks into
+   events there.
+3. After a change, press **Sync**. Opening the app and every incoming call also read the phone's copy.
+
+| In the event | In the app |
+| --- | --- |
+| Start time, repeat rule | When it calls. All-day events are ignored |
+| Pop-up reminder | How early it calls; 5 minutes without one |
+| A `Say: ...` line in the description | What the call says; may hold `{task}` and `{minutes_left}` |
+
+The sync is one way: done, skipped and missed stay in the app. The next 9 days are loaded each time.
+`src/calendar/events.ts` holds the mapping.
 
 ## Notifee
 

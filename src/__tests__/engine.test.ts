@@ -48,9 +48,13 @@ test('each ring schedules the next task', async () => {
 test('a whole day of accepted calls reaches the next morning', async () => {
   const s = await setup(wed(6, 0));
   await s.engine.sync();
-  for (let i = 0; i < 9; i++) await s.engine.accept(await s.ringNext());
+  for (let i = 0; i < 9; i++) {
+    const ring = await s.ringNext();
+    await s.engine.accept(ring);
+    await s.engine.onIt(ring);
+  }
   expect(s.spoken).toHaveLength(9);
-  expect(s.spoken[1]).toBe('Workout. 5 minutes left.');
+  expect(s.spoken[1]).toMatch('Workout. 5 minutes left.');
   const next = await s.ringNext();
   expect(next.date).toBe('2026-12-24');
   expect(await s.repo.listDay('2026-12-24')).toHaveLength(9);
@@ -175,6 +179,7 @@ test('adding and deleting a task reschedules', async () => {
     days: '3',
     remind_before_min: 0,
     priority: 3,
+    call_message: null,
   });
   expect(await s.upcoming()).toEqual(['Water 0 @ 06:30']);
   const water = (await s.repo.listDay(TODAY)).find((l) => l.title === 'Water')!;

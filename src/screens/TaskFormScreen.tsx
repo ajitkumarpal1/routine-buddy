@@ -23,6 +23,7 @@ export function TaskFormScreen({ task, onClose }: { task: Task | null; onClose: 
   const [remind, setRemind] = useState(String(task?.remind_before_min ?? 5));
   const [days, setDays] = useState(task?.days ?? '0123456');
   const [priority, setPriority] = useState<Priority>(task?.priority ?? 2);
+  const [message, setMessage] = useState(task?.call_message ?? '');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -74,6 +75,7 @@ export function TaskFormScreen({ task, onClose }: { task: Task | null; onClose: 
         days,
         remind_before_min,
         priority,
+        call_message: message.trim() || null,
       });
     });
   };
@@ -142,6 +144,16 @@ export function TaskFormScreen({ task, onClose }: { task: Task | null; onClose: 
           />
         ))}
       </View>
+
+      <Text style={styles.label}>What the call says (optional)</Text>
+      <TextInput
+        value={message}
+        onChangeText={setMessage}
+        placeholder="{task}. {minutes_left} minutes left."
+        placeholderTextColor={colors.muted}
+        multiline
+        style={styles.input}
+      />
 
       <View style={styles.columns}>
         <Button title="Cancel" outline style={{ flex: 1 }} disabled={busy} onPress={onClose} />

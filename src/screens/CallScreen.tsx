@@ -34,6 +34,12 @@ export function CallScreen({ call }: { call: ActiveCall }) {
       .then(closeCall)
       .catch(report);
 
+  const answerWith = (action: 'onIt' | 'callAgain') =>
+    getEngine()
+      .then((e) => e[action](ring))
+      .then(closeCall)
+      .catch(report);
+
   return (
     <View style={styles.screen}>
       <View style={styles.info}>
@@ -67,10 +73,16 @@ export function CallScreen({ call }: { call: ActiveCall }) {
       ) : (
         <View style={{ gap: 12 }}>
           <Button
-            title="On it"
+            title="I'm on it"
             color={colors.green}
             style={styles.tall}
-            onPress={() => closeCall().catch(report)}
+            onPress={() => answerWith('onIt')}
+          />
+          <Button
+            title={left >= 2 ? `Call me again at ${formatTime(task.start_time)}` : 'Call again in 5 min'}
+            outline
+            style={styles.tall}
+            onPress={() => answerWith('callAgain')}
           />
           <View style={styles.actions}>
             <Button title="Skip today" outline style={styles.big} onPress={() => finishWith('skipped')} />

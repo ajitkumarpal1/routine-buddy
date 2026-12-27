@@ -133,7 +133,7 @@ function TaskRow(props: {
               style={{ flex: 1 }}
               onPress={() => setStatus(log, log.status === 'skipped' ? 'pending' : 'skipped')}
             />
-            <Button title="Edit task" outline style={{ flex: 1 }} onPress={props.onEdit} />
+            <Button title={log.calendar_key ? 'Open in calendar' : 'Edit task'} outline style={{ flex: 1 }} onPress={props.onEdit} />
           </View>
         </View>
       )}

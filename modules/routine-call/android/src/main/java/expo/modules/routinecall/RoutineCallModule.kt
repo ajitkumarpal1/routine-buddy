@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -15,6 +16,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class RoutineCallModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
+  private val calendar get() = PhoneCalendar(context.contentResolver)
 
   private fun openForThisApp(action: String) {
     val intent = Intent(action, Uri.parse("package:${context.packageName}"))
@@ -47,5 +50,19 @@ class RoutineCallModule : Module() {
       (appContext.currentActivity as? CallActivity)?.finishAndRemoveTask()
       Unit
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("getCalendars") { calendar.list() }
+
+    AsyncFunction("getOccurrences") { calendarId: String, from: Double, to: Double ->
+      calendar.occurrences(calendarId.toLong(), from.toLong(), to.toLong())
+    }
+
+    AsyncFunction("addEvent") { calendarId: String, event: NewEvent ->
+      calendar.add(calendarId.toLong(), event)
+    }
+
+    AsyncFunction("refreshCalendar") Coroutine { calendarId: String ->
+      calendar.refresh(calendarId.toLong())
+    }
   }
 }

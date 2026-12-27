@@ -1,8 +1,8 @@
 import type { Repo } from '../db/repo';
 import { nextFirstRings, occurrenceKey, runsOn } from '../domain/schedule';
-import { announcement } from '../domain/speech';
+import { announcement, followUpAt } from '../domain/speech';
 import { addDays, dateKey, MINUTE } from '../domain/time';
-import type { LogStatus, Ring, Task, TaskInput } from '../domain/types';
+import type { CalendarTask, CallState, LogStatus, Ring, Task, TaskInput } from '../domain/types';
 
 export const MAX_RERINGS = 3;
 export const RERING_DELAY = 5 * MINUTE;
@@ -33,6 +33,8 @@ export interface CallUi {
 
 export type Engine = ReturnType<typeof createEngine>;
 
+const isBooked = (c: CallState) => c.state === 'open' || c.state === 'followup';
+
 const ringKey = (r: Ring) => `${occurrenceKey(r.taskId, r.date)}:${r.attempt}`;
 
 export function createEngine(deps: {
@@ -60,6 +62,37 @@ export function createEngine(deps: {
     }
   }
 
+  async function answer(ring: Ring, t: number, nextRingAt: number | null) {
+    await repo.putCall({
+      task_id: ring.taskId,
+      date: ring.date,
+      attempt: ring.attempt,
+      state: nextRingAt === null ? 'accepted' : 'followup',
+      last_ring_at: t,
+      next_ring_at: nextRingAt,
+    });
+  }
+
+  async function change(before: Task, input: TaskInput) {
+    const { id } = before;
+    await repo.updateTask(id, input);
+    const moved =
+      before.start_time !== input.start_time ||
+      before.remind_before_min !== input.remind_before_min ||
+      before.days !== input.days;
+    if (!moved) return;
+    // Forget today's rings so that the new time rings afresh.
+    const today = dateKey(new Date(now()));
+    await alarms.dismiss(id, today);
+    ui.ended(id, today);
+    await repo.deleteCallsFrom(id, today);
+    const log = await repo.getLog(id, today);
+    if (!runsOn({ ...before, ...input }, today)) await repo.deleteOpenLog(id, today);
+    else if (log?.status === 'snoozed' || log?.status === 'missed') {
+      await repo.setStatus(id, today, 'pending', now());
+    }
+  }
+
   /** Makes the scheduled alarms match the database: open re-rings plus the next task. */
   async function sync() {
     const t = now();
@@ -69,6 +102,9 @@ export function createEngine(deps: {
     await repo.ensureDay(today, t);
 
     for (const c of await repo.listCalls(from)) {
+      if (c.state === 'followup' && c.next_ring_at! + RING_OVERDUE < t) {
+        await repo.putCall({ ...c, state: 'accepted', next_ring_at: null });
+      }
       if (c.state !== 'open') continue;
       const lastRingIgnored = c.next_ring_at === null && c.last_ring_at + RING_TIMEOUT <= t;
       const overdue = c.next_ring_at !== null && c.next_ring_at + RING_OVERDUE < t;
@@ -95,7 +131,7 @@ export function createEngine(deps: {
     const keep = new Set<string>();
     const toSchedule: Ring[] = [];
     for (const c of await repo.listCalls(from)) {
-      if (c.state !== 'open' || c.next_ring_at === null) continue;
+      if (!isBooked(c) || c.next_ring_at === null) continue;
       const ring: Ring = {
         taskId: c.task_id,
         date: c.date,
@@ -163,14 +199,8 @@ export function createEngine(deps: {
           ui.ended(ring.taskId, ring.date);
           return null;
         }
-        await repo.putCall({
-          task_id: ring.taskId,
-          date: ring.date,
-          attempt: ring.attempt,
-          state: 'accepted',
-          last_ring_at: t,
-          next_ring_at: null,
-        });
+        // Until the user says it is not needed, an early call is repeated at the start.
+        await answer(ring, t, followUpAt(task, ring.date, t));
         const log = await repo.getLog(ring.taskId, ring.date);
         if (!log || log.status === 'snoozed' || log.status === 'missed') {
           await repo.setStatus(ring.taskId, ring.date, 'pending', t);
@@ -181,6 +211,22 @@ export function createEngine(deps: {
       });
       if (text) await speak(text);
     },
+
+    /** The user is on it: no more calls for this one. */
+    onIt: (ring: Ring) =>
+      serial(async () => {
+        await answer(ring, now(), null);
+        await sync();
+      }),
+
+    /** The user asked for one more call: at the start, or in 5 minutes once that has passed. */
+    callAgain: (ring: Ring) =>
+      serial(async () => {
+        const t = now();
+        const task = await repo.getTask(ring.taskId);
+        if (task) await answer(ring, t, followUpAt(task, ring.date, t) ?? t + RERING_DELAY);
+        await sync();
+      }),
 
     decline: (ring: Ring) =>
       serial(async () => {
@@ -211,7 +257,7 @@ export function createEngine(deps: {
         const call = await repo.getCall(taskId, date);
         if (call?.attempt === PLANNED) {
           await repo.deleteCallsFrom(taskId, date); // undoing the status plans it again
-        } else if (call?.state === 'open') {
+        } else if (call && isBooked(call)) {
           await repo.putCall({ ...call, state: 'closed', next_ring_at: null });
         }
         await alarms.dismiss(taskId, date);
@@ -231,24 +277,44 @@ export function createEngine(deps: {
         if (id === null || !before) {
           await repo.insertTask(input);
         } else {
-          await repo.updateTask(id, input);
-          const today = dateKey(new Date(now()));
-          const moved =
-            before.start_time !== input.start_time ||
-            before.remind_before_min !== input.remind_before_min ||
-            before.days !== input.days;
-          if (moved) {
-            // Forget today's rings so that the new time rings afresh.
-            await alarms.dismiss(id, today);
-            ui.ended(id, today);
-            await repo.deleteCallsFrom(id, today);
-            const log = await repo.getLog(id, today);
-            if (!runsOn(input, today)) await repo.deleteOpenLog(id, today);
-            else if (log?.status === 'snoozed' || log?.status === 'missed') {
-              await repo.setStatus(id, today, 'pending', now());
-            }
-          }
+          await change(before, input);
         }
+        await sync();
+      }),
+
+    /**
+     * Makes the calendar's tasks from today on match `events`. Past days stay as they were, and so
+     * does what the user already finished today, even if its event is gone.
+     */
+    importCalendar: (events: CalendarTask[]) =>
+      serial(async () => {
+        const today = dateKey(new Date(now()));
+        const wanted = new Map(events.map((e) => [e.calendar_key, e]));
+        for (const task of await repo.listCalendarTasks(today)) {
+          const event = wanted.get(task.calendar_key);
+          if (event) {
+            wanted.delete(task.calendar_key);
+            const fields = Object.keys(event) as (keyof CalendarTask)[];
+            if (fields.some((f) => event[f] !== task[f])) await change(task, event);
+            continue;
+          }
+          const log = await repo.getLog(task.id, task.on_date);
+          if (log && !['pending', 'snoozed'].includes(log.status)) continue;
+          await alarms.dismiss(task.id, task.on_date);
+          ui.ended(task.id, task.on_date);
+          await repo.deleteTask(task.id);
+        }
+        for (const event of wanted.values()) await repo.insertTask(event);
+        await sync();
+      }),
+
+    /** Stops a repeating task but keeps its history, and today's row if `keepToday`. */
+    retireTask: (id: number, keepToday: boolean) =>
+      serial(async () => {
+        const task = await repo.getTask(id);
+        if (!task) return;
+        if (keepToday) await repo.updateTask(id, { ...task, days: '' });
+        else await change(task, { ...task, days: '' });
         await sync();
       }),
 
