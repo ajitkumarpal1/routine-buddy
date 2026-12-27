@@ -5,6 +5,9 @@
   <uses-permission android:name="android.permission.WRITE_CALENDAR" />
   <!-- To see when a requested calendar sync has finished. -->
   <uses-permission android:name="android.permission.READ_SYNC_STATS" />
+  <!-- To say why one did not run. -->
+  <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
   <application>
     <!-- Separate from MainActivity so that only the call, not the whole app, shows over the lock screen. -->

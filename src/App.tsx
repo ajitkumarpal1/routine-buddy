@@ -4,7 +4,8 @@ import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getEngine, restoreRingingCall } from './calls';
 import { useActiveCall } from './calls/store';
-import { getConnection, syncCalendar, syncFromGoogle } from './calendar';
+import type { RefreshResult } from '../modules/routine-call';
+import { getConnection, syncCalendar, syncFromGoogle, watchCalendar } from './calendar';
 import { Button } from './components/ui';
 import { useQuery } from './components/hooks';
 import { getRepo } from './db';
@@ -19,6 +20,14 @@ import { colors } from './theme';
 
 type Form = { task: Task | null };
 
+const NOT_SYNCED: Record<Exclude<RefreshResult, 'done'>, string> = {
+  slow: 'Google is slow. New changes will appear here by themselves.',
+  offline: 'No internet, so this may be out of date.',
+  'battery-saver': 'Battery saver is stopping sync, so this may be out of date.',
+  'sync-off': 'Calendar sync is off for this Google account, so this may be out of date.',
+  'not-started': 'Android did not start the sync, so this may be out of date.',
+};
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function App() {
@@ -28,7 +37,9 @@ export default function App() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [notSynced, setNotSynced] = useState<string | null>(null);
   const calendar = useQuery(getConnection, '');
+  const calendarId = calendar?.id;
   const call = useActiveCall();
 
   useEffect(() => {
@@ -49,12 +60,25 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  useEffect(() => {
+    if (!calendarId) return;
+    return watchCalendar(() => {
+      syncCalendar()
+        .then(() => {
+          setSyncError(null);
+          setNotSynced(null);
+        })
+        .catch((e) => setSyncError(message(e)));
+    });
+  }, [calendarId]);
+
   const sync = async () => {
     if (!calendar) return setCalendarOpen(true);
     setSyncing(true);
     try {
-      const fresh = await syncFromGoogle();
-      setSyncError(fresh ? null : 'Google did not answer. Using what this phone already had.');
+      const result = await syncFromGoogle();
+      setSyncError(null);
+      setNotSynced(result === 'done' ? null : NOT_SYNCED[result]);
     } catch (e) {
       setSyncError(message(e));
     } finally {
@@ -98,6 +122,20 @@ export default function App() {
           </Pressable>
         )}
         {syncError && <Text style={styles.error}>Calendar: {syncError}</Text>}
+        {notSynced && !syncError && (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.calendar}
+            onPress={() =>
+              Linking.openURL(`content://com.android.calendar/time/${Date.now()}`).catch((e) =>
+                setSyncError(message(e)),
+              )
+            }
+          >
+            <Text style={{ color: colors.amber }}>{notSynced}</Text>
+            <Text style={{ color: colors.accent }}>Open Google Calendar to update it, then come back</Text>
+          </Pressable>
+        )}
         <View style={{ flex: 1 }}>
           {tab === 'today' ? <TodayScreen onEdit={edit} /> : <HistoryScreen />}
         </View>

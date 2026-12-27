@@ -11,6 +11,9 @@ export type NewEvent = {
   reminderMin: number;
 };
 
+export type RefreshResult =
+  'done' | 'slow' | 'offline' | 'battery-saver' | 'sync-off' | 'not-started';
+
 type RoutineCallModule = {
   /** Android 14+ can withhold full-screen intents; always true before that. */
   canUseFullScreenIntent(): boolean;
@@ -25,8 +28,10 @@ type RoutineCallModule = {
   /** Timed occurrences between two timestamps. Rejects if the calendar no longer exists. */
   getOccurrences(calendarId: string, from: number, to: number): Promise<Occurrence[]>;
   addEvent(calendarId: string, event: NewEvent): Promise<void>;
-  /** Fetches changes from Google. False if that did not finish in time. */
-  refreshCalendar(calendarId: string): Promise<boolean>;
+  /** Fetches changes from Google, or says why that did not work. */
+  refreshCalendar(calendarId: string): Promise<RefreshResult>;
+  /** Fires when anything in the phone's calendars changes. Needs the calendar permission. */
+  addListener(event: 'onCalendarChanged', listener: () => void): { remove(): void };
 };
 
 export const CALL_ACTIVITY = 'expo.modules.routinecall.CallActivity';

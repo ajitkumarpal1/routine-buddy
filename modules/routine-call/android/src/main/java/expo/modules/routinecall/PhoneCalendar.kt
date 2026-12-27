@@ -4,7 +4,11 @@ import android.accounts.Account
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
+import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
@@ -27,7 +31,9 @@ class NewEvent : Record {
 }
 
 /** The phone's copy of the user's calendars, which the Google Calendar app keeps in sync. */
-class PhoneCalendar(private val resolver: ContentResolver) {
+class PhoneCalendar(private val context: Context) {
+  private val resolver = context.contentResolver
+
   private fun <T> Cursor?.rows(read: (Cursor) -> T): List<T> {
     val cursor = this ?: throw CodedException("The phone has no calendar storage")
     return cursor.use { generateSequence { if (it.moveToNext()) read(it) else null }.toList() }
@@ -108,25 +114,43 @@ class PhoneCalendar(private val resolver: ContentResolver) {
     })
   }
 
-  /** Asks Google for changes now. False if that did not finish within 20 seconds. */
-  suspend fun refresh(calendarId: Long): Boolean {
+  /**
+   * Asks Google for changes now. Returns "done", "slow" if it is still running after 20 seconds, or
+   * why it most likely never started: "offline", "battery-saver", "sync-off" or "not-started".
+   */
+  suspend fun refresh(calendarId: Long): String {
     val account = accountOf(calendarId)
-    if (account.type == CalendarContract.ACCOUNT_TYPE_LOCAL) return true
-    val running = {
-      ContentResolver.isSyncPending(account, CalendarContract.AUTHORITY) ||
-        ContentResolver.isSyncActive(account, CalendarContract.AUTHORITY)
-    }
+    if (account.type == CalendarContract.ACCOUNT_TYPE_LOCAL) return "done"
+    val active = { ContentResolver.isSyncActive(account, CalendarContract.AUTHORITY) }
+    val pending = { ContentResolver.isSyncPending(account, CalendarContract.AUTHORITY) }
     ContentResolver.requestSync(account, CalendarContract.AUTHORITY, Bundle().apply {
       putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
       putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
     })
-    var started = false
-    repeat(40) {
-      delay(500)
-      if (running()) started = true
-      else if (started) return true
-      else if (it >= 9) return false // never started: offline, or sync is off for this account
+    var queued = false
+    var ran = false
+    val end = SystemClock.elapsedRealtime() + 20_000
+    val giveUp = SystemClock.elapsedRealtime() + 5_000
+    // Checked often, because a sync that finds nothing new can be over in well under a second.
+    while (SystemClock.elapsedRealtime() < end) {
+      delay(50)
+      if (active()) ran = true
+      else if (pending()) queued = true
+      else if (ran || queued) return "done"
+      else if (SystemClock.elapsedRealtime() > giveUp) break
     }
-    return false
+    return if (ran) "slow" else whyNot(account)
+  }
+
+  private fun whyNot(account: Account): String {
+    val network = context.getSystemService(ConnectivityManager::class.java)
+    val power = context.getSystemService(PowerManager::class.java)
+    return when {
+      network.activeNetwork == null -> "offline"
+      power.isPowerSaveMode -> "battery-saver"
+      !ContentResolver.getMasterSyncAutomatically() ||
+        !ContentResolver.getSyncAutomatically(account, CalendarContract.AUTHORITY) -> "sync-off"
+      else -> "not-started"
+    }
   }
 }

@@ -4,8 +4,12 @@ import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.CalendarContract
 import android.provider.Settings
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
@@ -13,11 +17,17 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
+private const val CALENDAR_CHANGED = "onCalendarChanged"
+
 class RoutineCallModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
-  private val calendar get() = PhoneCalendar(context.contentResolver)
+  private val calendar get() = PhoneCalendar(context)
+
+  private val calendarObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+    override fun onChange(selfChange: Boolean) = sendEvent(CALENDAR_CHANGED)
+  }
 
   private fun openForThisApp(action: String) {
     val intent = Intent(action, Uri.parse("package:${context.packageName}"))
@@ -27,6 +37,20 @@ class RoutineCallModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("RoutineCall")
+
+    Events(CALENDAR_CHANGED)
+
+    OnStartObserving(CALENDAR_CHANGED) {
+      // Throws if the permission was taken away. Reading the calendar reports that to the user.
+      runCatching {
+        context.contentResolver
+          .registerContentObserver(CalendarContract.CONTENT_URI, true, calendarObserver)
+      }
+    }
+
+    OnStopObserving(CALENDAR_CHANGED) {
+      context.contentResolver.unregisterContentObserver(calendarObserver)
+    }
 
     Function("canUseFullScreenIntent") {
       Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||

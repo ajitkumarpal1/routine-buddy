@@ -50,9 +50,11 @@ There is no server and no Google sign-in in the app: it reads the calendars Andr
 
 1. Make a separate calendar on calendar.google.com, for example "Routine", and turn it on in the
    Google Calendar app on the phone.
-2. In Routine Buddy press **Sync** and pick it. "Move tasks" turns the app's own repeating tasks into
-   events there.
-3. After a change, press **Sync**. Opening the app and every incoming call also read the phone's copy.
+2. In Routine Buddy press **Sync** and pick it. Then either move the app's own repeating
+   tasks into it, or remove them if the calendar already has them (otherwise both ring).
+3. After a change, press **Sync**. Opening the app and every incoming call also read the phone's copy,
+   and while the app is open it picks up changes as they reach the phone. If Android does not start
+   the sync (battery saver, sync turned off), the app says so; opening Google Calendar fetches them.
 
 | In the event | In the app |
 | --- | --- |

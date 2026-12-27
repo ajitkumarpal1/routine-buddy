@@ -7,6 +7,7 @@ import {
   getConnection,
   listCalendars,
   moveRoutineToCalendar,
+  removeLocalRoutine,
   requestCalendarAccess,
 } from '../calendar';
 import { useQuery } from '../components/hooks';
@@ -76,18 +77,38 @@ export function CalendarScreen({ onClose }: { onClose: () => void }) {
               onPress={() => run(disconnect)}
             />
           </View>
-          {!!local?.length && canWrite && (
+          {!!local?.length && (
             <View style={styles.card}>
-              <Text style={styles.title}>Move your routine there</Text>
+              <Text style={styles.title}>Tasks only in this app</Text>
               <Text style={styles.text}>
-                {local.length} repeating tasks exist only in this app, where Claude cannot see them.
-                Moving turns them into repeating events. Past history stays here.
+                {local.map((t) => t.title).join(', ')}.
+              </Text>
+              <Text style={styles.text}>
+                If they are already in the calendar, remove them here or they will call you twice.
+                If not, move them there so that Claude can edit them. Past history stays.
               </Text>
               <Button
-                title={busy ? 'Working…' : `Move ${local.length} tasks`}
+                title="Remove from this app"
                 disabled={busy}
-                onPress={() => run(moveRoutineToCalendar)}
+                onPress={() =>
+                  Alert.alert(
+                    'Remove from this app?',
+                    'Only the events in the calendar will call you from now on.',
+                    [
+                      { text: 'Cancel' },
+                      { text: 'Remove', style: 'destructive', onPress: () => run(removeLocalRoutine) },
+                    ],
+                  )
+                }
               />
+              {canWrite && (
+                <Button
+                  title="Move to calendar"
+                  outline
+                  disabled={busy}
+                  onPress={() => run(moveRoutineToCalendar)}
+                />
+              )}
             </View>
           )}
           <View style={styles.card}>

@@ -214,3 +214,17 @@ test('tasks from before the app was installed are not marked missed', async () =
   await s.engine.sync();
   expect((await s.repo.listDay(TODAY)).every((l) => l.status === 'pending')).toBe(true);
 });
+
+test('retiring the local routine stops its calls but keeps what was done', async () => {
+  const s = await setup(wed(6, 0));
+  await s.engine.sync();
+  const ring = await s.ringNext();
+  await s.engine.accept(ring);
+  await s.engine.setStatus(ring.taskId, TODAY, 'done');
+  for (const task of await s.repo.listLocalTasks()) await s.engine.retireTask(task.id, false);
+  expect(await s.upcoming()).toEqual([]);
+  expect((await s.repo.listDay(TODAY)).map((l) => `${l.title} ${l.status}`)).toEqual([
+    'Wake up done',
+  ]);
+  expect(await s.repo.listLocalTasks()).toEqual([]);
+});

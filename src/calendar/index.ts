@@ -1,5 +1,5 @@
 import { PermissionsAndroid } from 'react-native';
-import RoutineCall, { type PhoneCalendar } from '../../modules/routine-call';
+import RoutineCall, { type PhoneCalendar, type RefreshResult } from '../../modules/routine-call';
 import { getEngine } from '../calls';
 import { getRepo } from '../db';
 import { addDays, dateKey, startAt } from '../domain/time';
@@ -56,10 +56,24 @@ export async function syncCalendar(): Promise<void> {
   await (await getEngine()).importCalendar(tasks); // also makes screens reload
 }
 
-/** The Sync button: fetches changes from Google first. False if Google did not answer in time. */
-export async function syncFromGoogle(): Promise<boolean> {
+/** Calls back when Google's changes reach the phone, however late. Returns a function that stops it. */
+export function watchCalendar(onChange: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // One sync reports many changes; read once they stop.
+  const sub = RoutineCall.addListener('onCalendarChanged', () => {
+    clearTimeout(timer);
+    timer = setTimeout(onChange, 1500);
+  });
+  return () => {
+    clearTimeout(timer);
+    sub.remove();
+  };
+}
+
+/** The Sync button: fetches changes from Google, then reads the phone's copy either way. */
+export async function syncFromGoogle(): Promise<RefreshResult> {
   const calendar = await getConnection();
-  if (!calendar) return false;
+  if (!calendar) return 'done';
   const fresh = await RoutineCall.refreshCalendar(calendar.id);
   await syncCalendar();
   return fresh;
@@ -79,4 +93,10 @@ export async function moveRoutineToCalendar(): Promise<void> {
     await engine.retireTask(task.id, !startsToday);
   }
   await syncCalendar();
+}
+
+/** For a routine that is already in the calendar: stops the app's own copy, so nothing rings twice. */
+export async function removeLocalRoutine(): Promise<void> {
+  const [repo, engine] = [await getRepo(), await getEngine()];
+  for (const task of await repo.listLocalTasks()) await engine.retireTask(task.id, false);
 }
