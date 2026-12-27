@@ -74,9 +74,13 @@ export function watchCalendar(onChange: () => void): () => void {
 export async function syncFromGoogle(): Promise<RefreshResult> {
   const calendar = await getConnection();
   if (!calendar) return 'done';
-  const fresh = await RoutineCall.refreshCalendar(calendar.id);
+  let result = await RoutineCall.refreshCalendar(calendar.id);
+  // Once only: Android remembers the choice until the app is uninstalled.
+  if (result === 'no-access' && (await RoutineCall.requestAccountAccess(calendar.id))) {
+    result = await RoutineCall.refreshCalendar(calendar.id);
+  }
   await syncCalendar();
-  return fresh;
+  return result;
 }
 
 /** Moves the app's own repeating tasks into the calendar, where Claude can edit them. */

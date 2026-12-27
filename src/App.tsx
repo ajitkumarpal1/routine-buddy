@@ -22,9 +22,10 @@ type Form = { task: Task | null };
 
 const NOT_SYNCED: Record<Exclude<RefreshResult, 'done'>, string> = {
   slow: 'Google is slow. New changes will appear here by themselves.',
+  'no-access': 'Press Sync again and pick your Google account to allow syncing.',
   offline: 'No internet, so this may be out of date.',
   'battery-saver': 'Battery saver is stopping sync, so this may be out of date.',
-  'sync-off': 'Calendar sync is off for this Google account, so this may be out of date.',
+  'sync-off': 'Calendar sync is off in the phone settings, so this may be out of date.',
   'not-started': 'Android did not start the sync, so this may be out of date.',
 };
 

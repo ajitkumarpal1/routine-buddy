@@ -9,6 +9,13 @@
   <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+  <!-- Without this Android ignores requests to sync, because it hides who does the syncing. -->
+  <queries>
+    <intent>
+      <action android:name="android.content.SyncAdapter" />
+    </intent>
+  </queries>
+
   <application>
     <!-- Separate from MainActivity so that only the call, not the whole app, shows over the lock screen. -->
     <activity

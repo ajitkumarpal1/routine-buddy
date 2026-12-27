@@ -60,7 +60,7 @@ export function TodayScreen({ onEdit }: { onEdit: (taskId: number) => void }) {
         </>
       }
       ListEmptyComponent={
-        logs ? <Text style={styles.empty}>No tasks today. Add one with +.</Text> : null
+        logs ? <Text style={styles.empty}>No tasks today. Press Sync to use your Google Calendar, or + Add.</Text> : null
       }
       renderItem={({ item }) => (
         <TaskRow

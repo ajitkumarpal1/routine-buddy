@@ -41,7 +41,7 @@ similar phones also have an "Autostart" setting that has to be on.
 - While the phone is unlocked and in use, Android shows a heads-up with Accept and Decline instead
   of the full screen.
 
-The routine is seeded on first start from `SEED_TASKS` in `src/db/schema.ts`.
+The app starts empty. Connect a calendar with **Sync**, or add tasks with **+ Add**.
 
 ## Google Calendar
 
@@ -50,7 +50,8 @@ There is no server and no Google sign-in in the app: it reads the calendars Andr
 
 1. Make a separate calendar on calendar.google.com, for example "Routine", and turn it on in the
    Google Calendar app on the phone.
-2. In Routine Buddy press **Sync** and pick it. Then either move the app's own repeating
+2. In Routine Buddy press **Sync** and pick it. The first Sync after that asks for the Google account;
+   Android ignores sync requests from an app that has not been given one. Then either move the app's own repeating
    tasks into it, or remove them if the calendar already has them (otherwise both ring).
 3. After a change, press **Sync**. Opening the app and every incoming call also read the phone's copy,
    and while the app is open it picks up changes as they reach the phone. If Android does not start

@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
 import android.provider.Settings
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.functions.Queues
@@ -18,12 +19,15 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val CALENDAR_CHANGED = "onCalendarChanged"
+private const val PICK_ACCOUNT = 7301
 
 class RoutineCallModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   private val calendar get() = PhoneCalendar(context)
+
+  private var accountRequest: Pair<Long, Promise>? = null
 
   private val calendarObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
     override fun onChange(selfChange: Boolean) = sendEvent(CALENDAR_CHANGED)
@@ -83,6 +87,20 @@ class RoutineCallModule : Module() {
 
     AsyncFunction("addEvent") { calendarId: String, event: NewEvent ->
       calendar.add(calendarId.toLong(), event)
+    }
+
+    AsyncFunction("requestAccountAccess") { calendarId: String, promise: Promise ->
+      val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
+      accountRequest?.second?.resolve(false)
+      accountRequest = calendarId.toLong() to promise
+      activity.startActivityForResult(calendar.accountPicker(calendarId.toLong()), PICK_ACCOUNT)
+    }.runOnQueue(Queues.MAIN)
+
+    OnActivityResult { _, result ->
+      if (result.requestCode == PICK_ACCOUNT) {
+        accountRequest?.let { (id, promise) -> promise.resolve(calendar.canSync(id)) }
+        accountRequest = null
+      }
     }
 
     AsyncFunction("refreshCalendar") Coroutine { calendarId: String ->

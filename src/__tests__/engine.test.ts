@@ -5,7 +5,7 @@ import { setup } from '../testing';
 const wed = (h: number, m: number) => new Date(2026, 11, 23, h, m);
 const TODAY = '2026-12-23';
 
-test('seeds the routine once and creates pending rows for the day', async () => {
+test('creates pending rows for the day once', async () => {
   const s = await setup(wed(6, 0));
   await s.engine.sync();
   await s.engine.sync();

@@ -1,7 +1,7 @@
 import { createEngine, type Alarms } from './calls/engine';
 import { createRepo } from './db/repo';
 import { migrate, type Db } from './db/schema';
-import type { Ring } from './domain/types';
+import type { Ring, TaskInput } from './domain/types';
 
 type SQLite = typeof import('node:sqlite');
 
@@ -22,13 +22,35 @@ export function memoryDb(): Db {
   };
 }
 
+const row = (
+  title: string,
+  start_time: string,
+  duration_min: number,
+  remind_before_min: number,
+  priority: 1 | 2 | 3,
+  days = '0123456',
+): TaskInput => ({ title, start_time, duration_min, days, remind_before_min, priority, call_message: null });
+
+const ROUTINE: TaskInput[] = [
+  row('Wake up', '07:00', 10, 0, 1),
+  row('Workout', '07:30', 45, 5, 1),
+  row('Protein', '08:15', 10, 0, 2),
+  row('Bath', '08:30', 20, 0, 2),
+  row('Leave home', '09:30', 30, 10, 1, '12345'),
+  row('English practice', '20:30', 30, 5, 2),
+  row('Project work', '21:00', 120, 5, 1),
+  row('Supplements', '23:00', 5, 0, 2),
+  row('Lights off', '23:15', 5, 5, 1),
+];
+
 const key = (r: Ring) => `${r.taskId}:${r.date}:${r.attempt}`;
 
-/** Engine on a real database, with a fake clock and a fake phone. */
+/** Engine on a real database holding a sample routine, with a fake clock and a fake phone. */
 export async function setup(start: Date) {
   const db = memoryDb();
   await migrate(db);
   const repo = createRepo(db);
+  for (const task of ROUTINE) await repo.insertTask(task);
   const clock = { now: start.getTime() };
   const scheduled = new Map<string, Ring>();
   const displayed = new Map<string, Ring>();

@@ -147,7 +147,7 @@ test('retiring keeps history but stops the calls', async () => {
   expect(await s.upcoming()).toEqual(['Workout 0 @ 07:25']);
 });
 
-test('upgrading version 1 keeps tasks, logs and ring state', async () => {
+test('upgrading version 1 keeps history and own tasks but retires the old default routine', async () => {
   const db = memoryDb();
   await migrate(db);
   // Rebuild what version 1 left behind.
@@ -157,11 +157,30 @@ test('upgrading version 1 keeps tasks, logs and ring state', async () => {
     ALTER TABLE tasks DROP COLUMN calendar_key;
     CREATE TABLE calls (task_id INTEGER, date TEXT, attempt INTEGER, state TEXT,
       last_ring_at INTEGER, next_ring_at INTEGER);
-    INSERT INTO calls VALUES (1, '${TODAY}', 0, 'accepted', 5, NULL);
-    INSERT INTO logs (task_id, date, status, updated_at) VALUES (1, '${TODAY}', 'done', 5);
+    INSERT INTO tasks (id, title, start_time, duration_min, days) VALUES
+      (1, 'Wake up', '07:00', 10, '0123456'), (2, 'Bath', '08:30', 20, '0123456'),
+      (3, 'Workout', '06:45', 45, '0123456'), (4, 'Medicine', '10:00', 5, '0123456');
+    INSERT INTO calls VALUES (1, '${TODAY}', 0, 'accepted', 5, NULL), (2, '${TODAY}', 0, 'open', 5, 9);
+    INSERT INTO logs (task_id, date, status, updated_at) VALUES
+      (1, '${TODAY}', 'done', 5), (2, '${TODAY}', 'snoozed', 5), (4, '${TODAY}', 'pending', 5);
     PRAGMA user_version = 1;`);
   await migrate(db);
-  expect(await db.getAllAsync('SELECT * FROM tasks', [])).toHaveLength(9);
-  expect(await db.getAllAsync('SELECT status FROM logs', [])).toEqual([{ status: 'done' }]);
-  expect(await db.getAllAsync('SELECT state FROM calls', [])).toEqual([{ state: 'accepted' }]);
+  // An edited default counts as the user's own.
+  expect(await db.getAllAsync("SELECT title FROM tasks WHERE days <> '' ORDER BY id", [])).toEqual([
+    { title: 'Workout' },
+    { title: 'Medicine' },
+  ]);
+  expect(await db.getAllAsync('SELECT task_id, status FROM logs ORDER BY task_id', [])).toEqual([
+    { task_id: 1, status: 'done' },
+    { task_id: 4, status: 'pending' },
+  ]);
+  expect(await db.getAllAsync('SELECT task_id, state FROM calls', [])).toEqual([
+    { task_id: 1, state: 'accepted' },
+  ]);
+});
+
+test('a new install has no tasks', async () => {
+  const db = memoryDb();
+  await migrate(db);
+  expect(await db.getAllAsync('SELECT * FROM tasks', [])).toEqual([]);
 });

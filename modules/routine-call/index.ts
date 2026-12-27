@@ -12,7 +12,7 @@ export type NewEvent = {
 };
 
 export type RefreshResult =
-  'done' | 'slow' | 'offline' | 'battery-saver' | 'sync-off' | 'not-started';
+  'done' | 'slow' | 'no-access' | 'offline' | 'battery-saver' | 'sync-off' | 'not-started';
 
 type RoutineCallModule = {
   /** Android 14+ can withhold full-screen intents; always true before that. */
@@ -28,6 +28,8 @@ type RoutineCallModule = {
   /** Timed occurrences between two timestamps. Rejects if the calendar no longer exists. */
   getOccurrences(calendarId: string, from: number, to: number): Promise<Occurrence[]>;
   addEvent(calendarId: string, event: NewEvent): Promise<void>;
+  /** Shows Android's account picker. True if the calendar's account may now be synced. */
+  requestAccountAccess(calendarId: string): Promise<boolean>;
   /** Fetches changes from Google, or says why that did not work. */
   refreshCalendar(calendarId: string): Promise<RefreshResult>;
   /** Fires when anything in the phone's calendars changes. Needs the calendar permission. */

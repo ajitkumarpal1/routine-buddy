@@ -1,10 +1,12 @@
 package expo.modules.routinecall
 
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.PowerManager
@@ -116,11 +118,14 @@ class PhoneCalendar(private val context: Context) {
 
   /**
    * Asks Google for changes now. Returns "done", "slow" if it is still running after 20 seconds, or
-   * why it most likely never started: "offline", "battery-saver", "sync-off" or "not-started".
+   * why it most likely never started: "no-access", "offline", "battery-saver", "sync-off" or
+   * "not-started".
    */
   suspend fun refresh(calendarId: Long): String {
     val account = accountOf(calendarId)
     if (account.type == CalendarContract.ACCOUNT_TYPE_LOCAL) return "done"
+    // Android would ignore the request without an error, and report sync as turned off.
+    if (!canUse(account)) return "no-access"
     val active = { ContentResolver.isSyncActive(account, CalendarContract.AUTHORITY) }
     val pending = { ContentResolver.isSyncPending(account, CalendarContract.AUTHORITY) }
     ContentResolver.requestSync(account, CalendarContract.AUTHORITY, Bundle().apply {
@@ -135,11 +140,27 @@ class PhoneCalendar(private val context: Context) {
     while (SystemClock.elapsedRealtime() < end) {
       delay(50)
       if (active()) ran = true
+      // Not waiting for "pending" here: it can stay set after the sync, or be about a later one.
+      else if (ran) return "done"
       else if (pending()) queued = true
-      else if (ran || queued) return "done"
+      else if (queued) return "done"
       else if (SystemClock.elapsedRealtime() > giveUp) break
     }
     return if (ran) "slow" else whyNot(account)
+  }
+
+  private fun canUse(account: Account) =
+    account in AccountManager.get(context).getAccountsByType(account.type)
+
+  fun canSync(calendarId: Long): Boolean = canUse(accountOf(calendarId))
+
+  /** Opens Android's account picker. Picking the calendar's account lets this app sync it. */
+  fun accountPicker(calendarId: Long): Intent {
+    val account = accountOf(calendarId)
+    return AccountManager.newChooseAccountIntent(
+      account, listOf(account), arrayOf(account.type),
+      "Pick ${account.name} so that Sync can fetch your calendar", null, null, null
+    )
   }
 
   private fun whyNot(account: Account): String {
