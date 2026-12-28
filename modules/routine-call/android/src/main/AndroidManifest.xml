@@ -2,7 +2,6 @@
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <uses-permission android:name="android.permission.READ_CALENDAR" />
-  <uses-permission android:name="android.permission.WRITE_CALENDAR" />
   <!-- To see when a requested calendar sync has finished. -->
   <uses-permission android:name="android.permission.READ_SYNC_STATS" />
   <!-- To say why one did not run. -->

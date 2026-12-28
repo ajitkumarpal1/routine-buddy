@@ -1,4 +1,4 @@
-import { toCalendarTasks, toEvent, type Occurrence } from '../calendar/events';
+import { toCalendarTasks, type Occurrence } from '../calendar/events';
 import { migrate } from '../db/schema';
 import { memoryDb, setup } from '../testing';
 
@@ -16,7 +16,7 @@ const event = (over: Partial<Occurrence> = {}): Occurrence => ({
 
 async function withCalendar(...events: Occurrence[]) {
   const s = await setup(new Date(at(6, 0)));
-  for (const t of await s.repo.listLocalTasks()) await s.engine.retireTask(t.id, false);
+  for (const t of await s.repo.listLocalTasks()) await s.engine.retireTask(t.id);
   const load = (...list: Occurrence[]) => s.engine.importCalendar(toCalendarTasks(list));
   await load(...events);
   return { ...s, load };
@@ -120,28 +120,12 @@ describe('after accepting an early call', () => {
   });
 });
 
-test('moving a task to the calendar starts today only if it is still to come', async () => {
-  const s = await setup(new Date(at(8, 0)));
-  const tasks = await s.repo.listLocalTasks();
-  const find = (title: string) => tasks.find((t) => t.title === title)!;
-  const leave = toEvent(find('Leave home'), 'pending', at(8, 0));
-  expect(leave).toMatchObject({
-    startsToday: true,
-    event: { begin: at(9, 30), rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', reminderMin: 10 },
-  });
-  expect(toEvent(find('Bath'), 'done', at(8, 0)).event.begin).toBe(at(8, 30, 24));
-  expect(toEvent(find('Wake up'), 'pending', at(8, 0)).event).toMatchObject({
-    begin: at(7, 0, 24),
-    rrule: 'FREQ=DAILY',
-  });
-});
-
 test('retiring keeps history but stops the calls', async () => {
   const s = await setup(new Date(at(6, 0)));
   await s.engine.sync();
   const id = (await s.repo.listLocalTasks())[0].id;
   await s.engine.setStatus(id, TODAY, 'done');
-  await s.engine.retireTask(id, true);
+  await s.engine.retireTask(id);
   expect((await s.repo.getLog(id, TODAY))?.status).toBe('done');
   expect((await s.repo.listLocalTasks()).some((t) => t.id === id)).toBe(false);
   expect(await s.upcoming()).toEqual(['Workout 0 @ 07:25']);

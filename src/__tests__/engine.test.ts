@@ -221,7 +221,7 @@ test('retiring the local routine stops its calls but keeps what was done', async
   const ring = await s.ringNext();
   await s.engine.accept(ring);
   await s.engine.setStatus(ring.taskId, TODAY, 'done');
-  for (const task of await s.repo.listLocalTasks()) await s.engine.retireTask(task.id, false);
+  for (const task of await s.repo.listLocalTasks()) await s.engine.retireTask(task.id);
   expect(await s.upcoming()).toEqual([]);
   expect((await s.repo.listDay(TODAY)).map((l) => `${l.title} ${l.status}`)).toEqual([
     'Wake up done',

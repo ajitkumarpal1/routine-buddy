@@ -308,13 +308,11 @@ export function createEngine(deps: {
         await sync();
       }),
 
-    /** Stops a repeating task but keeps its history, and today's row if `keepToday`. */
-    retireTask: (id: number, keepToday: boolean) =>
+    /** Stops a repeating task but keeps its history. */
+    retireTask: (id: number) =>
       serial(async () => {
         const task = await repo.getTask(id);
-        if (!task) return;
-        if (keepToday) await repo.updateTask(id, { ...task, days: '' });
-        else await change(task, { ...task, days: '' });
+        if (task) await change(task, { ...task, days: '' });
         await sync();
       }),
 

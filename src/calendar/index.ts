@@ -3,7 +3,7 @@ import RoutineCall, { type PhoneCalendar, type RefreshResult } from '../../modul
 import { getEngine } from '../calls';
 import { getRepo } from '../db';
 import { addDays, dateKey, startAt } from '../domain/time';
-import { toCalendarTasks, toEvent } from './events';
+import { toCalendarTasks } from './events';
 
 const CALENDAR = 'calendar';
 const SYNCED_AT = 'calendar_synced_at';
@@ -21,9 +21,9 @@ export async function getConnection(): Promise<(Connection & { syncedAt: number 
 }
 
 export async function requestCalendarAccess(): Promise<boolean> {
-  const { READ_CALENDAR, WRITE_CALENDAR } = PermissionsAndroid.PERMISSIONS;
-  const res = await PermissionsAndroid.requestMultiple([READ_CALENDAR, WRITE_CALENDAR]);
-  return Object.values(res).every((r) => r === PermissionsAndroid.RESULTS.GRANTED);
+  // Reading only: the calendar is the routine, and the app must never add to it.
+  const res = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CALENDAR);
+  return res === PermissionsAndroid.RESULTS.GRANTED;
 }
 
 export const listCalendars = () => RoutineCall.getCalendars();
@@ -83,24 +83,8 @@ export async function syncFromGoogle(): Promise<RefreshResult> {
   return result;
 }
 
-/** Moves the app's own repeating tasks into the calendar, where Claude can edit them. */
-export async function moveRoutineToCalendar(): Promise<void> {
-  const calendar = await getConnection();
-  if (!calendar) return;
-  const [repo, engine] = [await getRepo(), await getEngine()];
-  const now = Date.now();
-  // One at a time: if this fails half-way, each task is still in exactly one place.
-  for (const task of await repo.listLocalTasks()) {
-    const log = await repo.getLog(task.id, dateKey(new Date(now)));
-    const { event, startsToday } = toEvent(task, log?.status, now);
-    await RoutineCall.addEvent(calendar.id, event);
-    await engine.retireTask(task.id, !startsToday);
-  }
-  await syncCalendar();
-}
-
 /** For a routine that is already in the calendar: stops the app's own copy, so nothing rings twice. */
 export async function removeLocalRoutine(): Promise<void> {
   const [repo, engine] = [await getRepo(), await getEngine()];
-  for (const task of await repo.listLocalTasks()) await engine.retireTask(task.id, false);
+  for (const task of await repo.listLocalTasks()) await engine.retireTask(task.id);
 }

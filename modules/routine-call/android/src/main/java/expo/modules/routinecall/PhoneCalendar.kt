@@ -4,7 +4,6 @@ import android.accounts.Account
 import android.accounts.AccountManager
 import android.content.ContentResolver
 import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -18,19 +17,7 @@ import android.provider.CalendarContract.Instances
 import android.provider.CalendarContract.Reminders
 import android.database.Cursor
 import expo.modules.kotlin.exception.CodedException
-import expo.modules.kotlin.records.Field
-import expo.modules.kotlin.records.Record
 import kotlinx.coroutines.delay
-import java.util.TimeZone
-
-class NewEvent : Record {
-  @Field val title: String = ""
-  @Field val description: String = ""
-  @Field val begin: Double = 0.0
-  @Field val durationMin: Int = 0
-  @Field val rrule: String = ""
-  @Field val reminderMin: Int = 0
-}
 
 /** The phone's copy of the user's calendars, which the Google Calendar app keeps in sync. */
 class PhoneCalendar(private val context: Context) {
@@ -43,14 +30,13 @@ class PhoneCalendar(private val context: Context) {
 
   fun list(): List<Map<String, Any?>> = resolver.query(
     Calendars.CONTENT_URI,
-    arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.CALENDAR_ACCESS_LEVEL),
+    arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME),
     null, null, Calendars.ACCOUNT_NAME
   ).rows {
     mapOf(
       "id" to it.getLong(0).toString(),
       "name" to it.getString(1).orEmpty(),
-      "account" to it.getString(2).orEmpty(),
-      "canWrite" to (it.getInt(3) >= Calendars.CAL_ACCESS_CONTRIBUTOR)
+      "account" to it.getString(2).orEmpty()
     )
   }
 
@@ -96,25 +82,6 @@ class PhoneCalendar(private val context: Context) {
       " AND ${Reminders.METHOD} IN (${Reminders.METHOD_DEFAULT}, ${Reminders.METHOD_ALERT})",
     arrayOf(eventId.toString()), null
   ).rows { it.getInt(0) }.minOrNull()
-
-  fun add(calendarId: Long, event: NewEvent) {
-    val values = ContentValues().apply {
-      put(Events.CALENDAR_ID, calendarId)
-      put(Events.TITLE, event.title)
-      put(Events.DESCRIPTION, event.description)
-      put(Events.DTSTART, event.begin.toLong())
-      put(Events.DURATION, "P${event.durationMin * 60}S")
-      put(Events.RRULE, event.rrule)
-      put(Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
-    }
-    val uri = resolver.insert(Events.CONTENT_URI, values)
-      ?: throw CodedException("The calendar did not accept \"${event.title}\"")
-    resolver.insert(Reminders.CONTENT_URI, ContentValues().apply {
-      put(Reminders.EVENT_ID, ContentUris.parseId(uri))
-      put(Reminders.MINUTES, event.reminderMin)
-      put(Reminders.METHOD, Reminders.METHOD_ALERT)
-    })
-  }
 
   /**
    * Asks Google for changes now. Returns "done", "slow" if it is still running after 20 seconds, or

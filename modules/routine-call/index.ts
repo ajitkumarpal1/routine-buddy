@@ -1,15 +1,7 @@
 import { requireNativeModule } from 'expo';
 import type { Occurrence } from '../../src/calendar/events';
 
-export type PhoneCalendar = { id: string; name: string; account: string; canWrite: boolean };
-export type NewEvent = {
-  title: string;
-  description: string;
-  begin: number;
-  durationMin: number;
-  rrule: string;
-  reminderMin: number;
-};
+export type PhoneCalendar = { id: string; name: string; account: string };
 
 export type RefreshResult =
   'done' | 'slow' | 'no-access' | 'offline' | 'battery-saver' | 'sync-off' | 'not-started';
@@ -27,7 +19,6 @@ type RoutineCallModule = {
   getCalendars(): Promise<PhoneCalendar[]>;
   /** Timed occurrences between two timestamps. Rejects if the calendar no longer exists. */
   getOccurrences(calendarId: string, from: number, to: number): Promise<Occurrence[]>;
-  addEvent(calendarId: string, event: NewEvent): Promise<void>;
   /** Shows Android's account picker. True if the calendar's account may now be synced. */
   requestAccountAccess(calendarId: string): Promise<boolean>;
   /** Fetches changes from Google, or says why that did not work. */

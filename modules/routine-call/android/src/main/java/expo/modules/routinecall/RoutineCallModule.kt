@@ -85,10 +85,6 @@ class RoutineCallModule : Module() {
       calendar.occurrences(calendarId.toLong(), from.toLong(), to.toLong())
     }
 
-    AsyncFunction("addEvent") { calendarId: String, event: NewEvent ->
-      calendar.add(calendarId.toLong(), event)
-    }
-
     AsyncFunction("requestAccountAccess") { calendarId: String, promise: Promise ->
       val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
       accountRequest?.second?.resolve(false)

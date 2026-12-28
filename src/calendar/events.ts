@@ -1,6 +1,5 @@
-import { runsOn } from '../domain/schedule';
-import { addDays, dateKey, MINUTE, startAt, toTime } from '../domain/time';
-import type { CalendarTask, LogStatus, Task } from '../domain/types';
+import { dateKey, MINUTE, toTime } from '../domain/time';
+import type { CalendarTask } from '../domain/types';
 
 /** One occurrence of an event, as the phone's calendar has it. Times are timestamps. */
 export type Occurrence = {
@@ -52,29 +51,4 @@ export function toCalendarTasks(occurrences: Occurrence[]): CalendarTask[] {
         calendar_key: n === 1 ? key : `${key}#${n}`,
       };
     });
-}
-
-const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-
-/** The calendar event for a repeating task. Today counts only if its call is still to come. */
-export function toEvent(task: Task, todayStatus: LogStatus | undefined, now: number) {
-  const today = dateKey(new Date(now));
-  const todayOpen =
-    startAt(today, task.start_time) > now && (!todayStatus || todayStatus === 'pending');
-  let date = todayOpen ? today : addDays(today, 1);
-  while (!runsOn(task, date)) date = addDays(date, 1);
-  return {
-    startsToday: date === today,
-    event: {
-      title: task.title,
-      description: task.call_message ? `Say: ${task.call_message.replace(/\s+/g, ' ')}` : '',
-      begin: startAt(date, task.start_time),
-      durationMin: task.duration_min,
-      rrule:
-        task.days.length === 7
-          ? 'FREQ=DAILY'
-          : `FREQ=WEEKLY;BYDAY=${[...task.days].map((d) => WEEKDAYS[Number(d)]).join(',')}`,
-      reminderMin: task.remind_before_min,
-    },
-  };
 }

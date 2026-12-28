@@ -6,7 +6,6 @@ import {
   disconnect,
   getConnection,
   listCalendars,
-  moveRoutineToCalendar,
   removeLocalRoutine,
   requestCalendarAccess,
 } from '../calendar';
@@ -48,8 +47,6 @@ export function CalendarScreen({ onClose }: { onClose: () => void }) {
 
   useEffect(() => void run(load), [run, load]);
 
-  const canWrite = calendars?.find((c) => c.id === connection?.id)?.canWrite;
-
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Google Calendar</Text>
@@ -84,8 +81,8 @@ export function CalendarScreen({ onClose }: { onClose: () => void }) {
                 {local.map((t) => t.title).join(', ')}.
               </Text>
               <Text style={styles.text}>
-                If they are already in the calendar, remove them here or they will call you twice.
-                If not, move them there so that Claude can edit them. Past history stays.
+                If they are also in the calendar, remove them here or they will call you twice. This
+                does not change the calendar. Past history stays.
               </Text>
               <Button
                 title="Remove from this app"
@@ -101,14 +98,6 @@ export function CalendarScreen({ onClose }: { onClose: () => void }) {
                   )
                 }
               />
-              {canWrite && (
-                <Button
-                  title="Move to calendar"
-                  outline
-                  disabled={busy}
-                  onPress={() => run(moveRoutineToCalendar)}
-                />
-              )}
             </View>
           )}
           <View style={styles.card}>
