@@ -13,7 +13,9 @@ import { useQuery } from '../components/hooks';
 import { Button } from '../components/ui';
 import { colors } from '../theme';
 
-export function CalendarScreen({ onClose }: { onClose: () => void }) {
+type Props = { onClose: () => void; onConnected: () => void };
+
+export function CalendarScreen({ onClose, onConnected }: Props) {
   const connection = useQuery(getConnection, '');
   const local = useQuery((r) => r.listLocalTasks(), '');
   const [calendars, setCalendars] = useState<PhoneCalendar[]>();
@@ -128,7 +130,7 @@ export function CalendarScreen({ onClose }: { onClose: () => void }) {
                   <Text style={styles.title}>{c.name}</Text>
                   <Text style={styles.text}>{c.account}</Text>
                 </View>
-                <Button title="Use" disabled={busy} onPress={() => run(() => connect(c))} />
+                <Button title="Use" disabled={busy} onPress={() => run(() => connect(c).then(onConnected))} />
               </View>
             ))}
             {!calendars.length && (

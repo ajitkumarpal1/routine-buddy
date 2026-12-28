@@ -73,8 +73,7 @@ export default function App() {
     });
   }, [calendarId]);
 
-  const sync = async () => {
-    if (!calendar) return setCalendarOpen(true);
+  const fetchFromGoogle = async () => {
     setSyncing(true);
     try {
       const result = await syncFromGoogle();
@@ -86,6 +85,7 @@ export default function App() {
       setSyncing(false);
     }
   };
+  const sync = () => (calendar ? void fetchFromGoogle() : setCalendarOpen(true));
 
   const edit = (id: number) =>
     getRepo()
@@ -166,7 +166,14 @@ export default function App() {
       )}
       {calendarOpen && (
         <SafeAreaView style={[StyleSheet.absoluteFill, styles.screen]}>
-          <CalendarScreen onClose={() => setCalendarOpen(false)} />
+          <CalendarScreen
+            onClose={() => setCalendarOpen(false)}
+            // The phone's copy can be old, so a calendar that was just picked is fetched at once.
+            onConnected={() => {
+              setCalendarOpen(false);
+              void fetchFromGoogle();
+            }}
+          />
         </SafeAreaView>
       )}
       {call && (
