@@ -20,13 +20,15 @@ import { colors } from './theme';
 
 type Form = { task: Task | null };
 
+// Nothing is wrong here: the phone syncs with Google by itself too, only not at this moment.
+const ON_ITS_WAY = 'New changes from Google will appear here by themselves.';
 const NOT_SYNCED: Record<Exclude<RefreshResult, 'done'>, string> = {
-  slow: 'Google is slow. New changes will appear here by themselves.',
+  slow: ON_ITS_WAY,
   'no-access': 'Press Sync again and pick your Google account to allow syncing.',
   offline: 'No internet, so this may be out of date.',
   'battery-saver': 'Battery saver is stopping sync, so this may be out of date.',
   'sync-off': 'Calendar sync is off in the phone settings, so this may be out of date.',
-  'not-started': 'Android did not start the sync, so this may be out of date.',
+  'not-started': ON_ITS_WAY,
 };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -133,8 +135,10 @@ export default function App() {
               )
             }
           >
-            <Text style={{ color: colors.amber }}>{notSynced}</Text>
-            <Text style={{ color: colors.accent }}>Open Google Calendar to update it, then come back</Text>
+            <Text style={{ color: notSynced === ON_ITS_WAY ? colors.muted : colors.amber }}>
+              {notSynced}
+            </Text>
+            <Text style={{ color: colors.accent }}>Something missing? Open Google Calendar, then come back</Text>
           </Pressable>
         )}
         <View style={{ flex: 1 }}>

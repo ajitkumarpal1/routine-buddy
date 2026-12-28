@@ -1,11 +1,36 @@
 import notifee, { AndroidNotificationSetting, AuthorizationStatus } from '@notifee/react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import RoutineCall from '../../modules/routine-call';
+import { getRepo } from '../db';
 import { colors } from '../theme';
 import { Button } from './ui';
 
 type Item = { key: string; title: string; why: string; fix: () => Promise<unknown> };
+
+// These close apps in the background by their own rules, which no Android permission covers and no
+// app can read. So the user is asked to check once.
+const STRICT_BRANDS = ['oppo', 'realme', 'oneplus', 'vivo', 'iqoo', 'xiaomi', 'redmi', 'poco'];
+const BACKGROUND_CHECKED = 'background_checked';
+
+const isStrictBrand = () =>
+  Platform.OS === 'android' && STRICT_BRANDS.includes(Platform.constants.Brand.toLowerCase());
+
+/** Resolves once the user answers. */
+const askBackground = () =>
+  new Promise<void>((resolve, reject) => {
+    const confirm = async () => (await getRepo()).setSetting(BACKGROUND_CHECKED, '1');
+    Alert.alert(
+      'Let calls ring while the app is closed',
+      'Open settings, then Battery usage (or Battery). Turn on "Allow background activity", and ' +
+        '"Allow auto launch" if it is there. Then come back and press "It is on".',
+      [
+        { text: 'It is on', onPress: () => confirm().then(resolve, reject) },
+        { text: 'Open settings', onPress: () => Linking.openSettings().then(resolve, reject) },
+      ],
+      { cancelable: true, onDismiss: resolve },
+    );
+  });
 
 async function missingPermissions(): Promise<Item[]> {
   const settings = await notifee.getNotificationSettings();
@@ -46,6 +71,14 @@ async function missingPermissions(): Promise<Item[]> {
       title: 'No battery limits',
       why: 'Stops Android from delaying or killing calls.',
       fix: () => RoutineCall.requestIgnoreBatteryOptimizations(),
+    });
+  }
+  if (isStrictBrand() && !(await (await getRepo()).getSetting(BACKGROUND_CHECKED))) {
+    items.push({
+      key: 'background',
+      title: 'Background activity',
+      why: 'This phone closes apps by itself, and then calls do not ring.',
+      fix: askBackground,
     });
   }
   return items;
