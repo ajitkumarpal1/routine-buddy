@@ -23,7 +23,7 @@ const askBackground = () =>
     Alert.alert(
       'Let calls ring while the app is closed',
       'Open settings, then Battery usage (or Battery). Turn on "Allow background activity", and ' +
-        '"Allow auto launch" if it is there. Then come back and press "It is on".',
+        '"Allow auto launch" if it is there. Then come back, tap Allow again and press "It is on".',
       [
         { text: 'It is on', onPress: () => confirm().then(resolve, reject) },
         { text: 'Open settings', onPress: () => Linking.openSettings().then(resolve, reject) },
