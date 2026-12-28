@@ -102,8 +102,9 @@ export const notifeeAlarms: Alarms = {
         type: TriggerType.TIMESTAMP,
         // createTriggerNotification rejects a timestamp that passed while we were getting here.
         timestamp: Math.max(ring.ringAt, Date.now() + 500),
-        // The current spelling of `allowWhileIdle: true`: exact, and rings in Doze.
-        alarmManager: { type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE },
+        // The alarm clock's own kind of alarm. Android holds back every other kind, exact ones too,
+        // while the app is closed and its battery use is restricted, until the app is opened.
+        alarmManager: { type: AlarmType.SET_ALARM_CLOCK },
       },
     );
   },
