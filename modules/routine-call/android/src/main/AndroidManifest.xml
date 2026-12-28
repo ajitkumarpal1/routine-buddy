@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <uses-permission android:name="android.permission.READ_CALENDAR" />
+  <!-- To see when a requested calendar sync has finished. -->
+  <uses-permission android:name="android.permission.READ_SYNC_STATS" />
+  <!-- To say why one did not run. -->
+  <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+  <!-- Without this Android ignores requests to sync, because it hides who does the syncing. -->
+  <queries>
+    <intent>
+      <action android:name="android.content.SyncAdapter" />
+    </intent>
+  </queries>
+
+  <application>
+    <!-- Separate from MainActivity so that only the call, not the whole app, shows over the lock screen. -->
+    <activity
+      android:name=".CallActivity"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:launchMode="singleInstance"
+      android:screenOrientation="portrait"
+      android:showWhenLocked="true"
+      android:taskAffinity=""
+      android:theme="@style/Theme.AppCompat.NoActionBar"
+      android:turnScreenOn="true" />
+  </application>
+</manifest>
